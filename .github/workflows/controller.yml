@@ -99,11 +99,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      DISCOVERY_APPLICATION_SHA: f407ca359e1cb1620aa75a3eb56a3fc3422c0c47
+      DISCOVERY_APPLICATION_SHA: 3f8e90646102f9302f3ab95b8262bd82492768d9
     steps:
       - name: Validate immutable application pin
         env:
-          APP_PIN: f407ca359e1cb1620aa75a3eb56a3fc3422c0c47
+          APP_PIN: 3f8e90646102f9302f3ab95b8262bd82492768d9
         run: |
           python - <<'PY'
           import os, re
@@ -126,7 +126,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: DewayneRandall/investment-research-agent
-          ref: f407ca359e1cb1620aa75a3eb56a3fc3422c0c47
+          ref: 3f8e90646102f9302f3ab95b8262bd82492768d9
           token: ${{ secrets.APPLICATION_READ_TOKEN }}
           persist-credentials: false
           path: app
@@ -264,6 +264,9 @@ jobs:
         env:
           CYCLE_MODE: prepare
           CYCLE_APPROVAL: ${{ inputs.approval }}
+          NEWSLETTER_IMAP_USERNAME: ${{ secrets.NEWSLETTER_IMAP_USERNAME }}
+          NEWSLETTER_IMAP_APP_PASSWORD: ${{ secrets.NEWSLETTER_IMAP_APP_PASSWORD }}
+          NEWSLETTER_IMAP_SENDERS: ${{ vars.NEWSLETTER_IMAP_SENDERS }}
           DISCOVERY_STATE_KEY: ${{ secrets.DISCOVERY_STATE_KEY }}
           DISCOVERY_STATE_REPOSITORY: ${{ vars.DISCOVERY_STATE_REPOSITORY }}
           DISCOVERY_STATE_READ_TOKEN: ${{ secrets.DISCOVERY_STATE_READ_TOKEN }}
