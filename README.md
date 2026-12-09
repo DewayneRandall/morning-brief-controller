@@ -71,13 +71,16 @@ approval phrase and the first run attempt; logs carry fixed status labels only.
   Cloud recipient (variables `CODEX_RECIPIENT_PUBLIC_KEY`, `CODEX_RECIPIENT_SHA256`; the
   private key exists only in the Codex Cloud environment). It never sends.
 - `telegram-commands` (`PROCESS_TELEGRAM_COMMANDS`): applies the owner's private-chat
-  commands (watchlist, own buys/sells, Deep Dive requests) exactly once to the encrypted
-  state. No trades. Replies only with `MORNING_BRIEF_TELEGRAM_REPLIES=enabled`.
+  watchlist, research and intake commands to the encrypted state. Use
+  `PROCESS_TELEGRAM_COMMANDS_WITH_REPLIES` for a manual run with replies.
+- `telegram-status`: verifies the current encrypted command journal and receipts
+  using read-only state credentials. It does not poll the bot or send replies.
 - `delivery-status`: read-only ledger gates (no send, no write).
 - `delivery-activate` (`ACTIVATE_BRIEF_DELIVERY`, `delivery_target=brief-<id>`): owner
   activation after reviewing the private preview of exactly that brief.
 - `deliver` (`DELIVER_PREPARED_MORNING_BRIEF`): sends the prepared brief's two
-  messages exactly once; the only step that receives Telegram credentials.
+  messages exactly once. Outside the gated owner-command step, this is the only
+  step that receives Telegram credentials.
 - `delivery-reconcile` (`RECONCILE_BRIEF_DELIVERY`,
   `delivery_target=brief-<id>:<1|2>:<DELIVERED|NOT_DELIVERED>`): owner-confirmed outcome
   of an uncertain send, from the chat history. Never guessed or retried automatically.
@@ -89,3 +92,17 @@ Schedules are inert until the owner sets the Environment variables:
 `MORNING_BRIEF_AUTONOMOUS=enabled` (6-hourly `autonomous-cycle`: export when due, submit
 when answered) and `MORNING_BRIEF_TELEGRAM=enabled` (15-minute `telegram-commands`).
 Telegram brief delivery stays the separately approved `deliver` mode.
+
+## One-time acceptance
+
+- `newsletter-probe` with `READ_ONLY_GMX_RESEARCH_INBOX` checks the two GMX
+  secret bindings and reads headers over TLS. Its output contains only counts
+  and status codes. The step has no production state credentials.
+- If a transaction arrives during `telegram-commands`, it is journaled as
+  unexecuted and later commands continue. Submit that transaction as a new
+  confirmed message for the separately approved single-transaction run.
+- `telegram-portfolio` with `RECORD_CONFIRMED_TELEGRAM_TRANSACTION` and the
+  exact numeric `telegram_message_id` processes the one confirmed owner
+  message against the recovered portfolio. It requires the message's
+  explicit confirmation suffix, uses the append-only journal and runs
+  only on the first manually approved attempt.
