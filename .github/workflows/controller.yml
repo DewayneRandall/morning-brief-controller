@@ -104,11 +104,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      DISCOVERY_APPLICATION_SHA: 80f0a2d30c0d08ecfed6bb17860d692321c1b518
+      DISCOVERY_APPLICATION_SHA: 9bfb46a15e37efa28b4d64864df6ac38f6441ea9
     steps:
       - name: Validate immutable application pin
         env:
-          APP_PIN: 80f0a2d30c0d08ecfed6bb17860d692321c1b518
+          APP_PIN: 9bfb46a15e37efa28b4d64864df6ac38f6441ea9
         run: |
           python - <<'PY'
           import os, re
@@ -131,7 +131,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: DewayneRandall/investment-research-agent
-          ref: 80f0a2d30c0d08ecfed6bb17860d692321c1b518
+          ref: 9bfb46a15e37efa28b4d64864df6ac38f6441ea9
           token: ${{ secrets.APPLICATION_READ_TOKEN }}
           persist-credentials: false
           path: app
