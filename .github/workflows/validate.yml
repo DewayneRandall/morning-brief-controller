@@ -68,9 +68,9 @@ jobs:
               raise SystemExit('Unapproved Telegram command route')
           if commands:
               env = commands[0]['env']
-              scope = ("${{ github.event_name == 'workflow_dispatch' && inputs.mode == "
+              scope = ("$" "{{ github.event_name == 'workflow_dispatch' && inputs.mode == "
                        "'telegram-portfolio' && 'approved-transaction' || 'watchlist-and-research' }}")
-              target = "${{ inputs.mode == 'telegram-portfolio' && inputs.telegram_message_id || '' }}"
+              target = "$" "{{ inputs.mode == 'telegram-portfolio' && inputs.telegram_message_id || '' }}"
               gate = ("inputs.mode != 'telegram-portfolio' || "
                       "(inputs.approval == 'RECORD_CONFIRMED_TELEGRAM_TRANSACTION' && "
                       "inputs.telegram_message_id != '' && github.run_attempt == 1)")
