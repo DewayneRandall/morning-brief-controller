@@ -102,7 +102,7 @@ Telegram brief delivery stays the separately approved `deliver` mode.
   unexecuted and later commands continue. Submit that transaction as a new
   confirmed message for the separately approved single-transaction run.
 - `telegram-portfolio` with `RECORD_CONFIRMED_TELEGRAM_TRANSACTION` and the
-  exact numeric `telegram_message_id` processes the one confirmed owner
+  exact numeric Telegram message ID in `delivery_target` processes the one confirmed owner
   message against the recovered portfolio. It requires the message's
   explicit confirmation suffix, uses the append-only journal and runs
   only on the first manually approved attempt.

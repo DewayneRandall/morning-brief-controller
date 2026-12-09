@@ -30,12 +30,8 @@ on:
       refresh_binding:
         type: string
         default: ''
-      telegram_message_id:
-        description: 'Exact owner Telegram message ID for one confirmed transaction'
-        type: string
-        default: ''
       delivery_target:
-        description: 'brief-<id> or brief-<id>:<1|2>:<DELIVERED|NOT_DELIVERED> (reconcile)'
+        description: 'Brief ID, delivery reconciliation reference, or exact Telegram message ID for telegram-portfolio'
         type: string
         default: ''
   # Both schedules are inert until the owner sets repository-level variables:
@@ -73,7 +69,7 @@ jobs:
        (inputs.approval == 'READ_ONLY_GMX_RESEARCH_INBOX' && github.run_attempt == 1)) &&
       (inputs.mode != 'telegram-portfolio' ||
        (inputs.approval == 'RECORD_CONFIRMED_TELEGRAM_TRANSACTION' &&
-        inputs.telegram_message_id != '' && github.run_attempt == 1)) &&
+        inputs.delivery_target != '' && github.run_attempt == 1)) &&
       (inputs.mode != 'portfolio-import' ||
        (inputs.approval == 'IMPORT_ORIGINAL_PORTFOLIO' && github.run_attempt == 1)) &&
       (inputs.mode != 'dry-run' || inputs.approval == 'APPROVE_NO_SEND_DRY_RUN') &&
@@ -312,7 +308,7 @@ jobs:
         env:
           TELEGRAM_COMMAND_MODE: process
           TELEGRAM_COMMAND_SCOPE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'telegram-portfolio' && 'approved-transaction' || 'watchlist-and-research' }}
-          TELEGRAM_TARGET_MESSAGE_ID: ${{ inputs.mode == 'telegram-portfolio' && inputs.telegram_message_id || '' }}
+          TELEGRAM_TARGET_MESSAGE_ID: ${{ inputs.mode == 'telegram-portfolio' && inputs.delivery_target || '' }}
           TELEGRAM_APPROVAL: ${{ inputs.approval }}
           MORNING_BRIEF_AUTOMATION: ${{ github.event_name == 'schedule' && vars.MORNING_BRIEF_TELEGRAM || '' }}
           TELEGRAM_REPLIES: ${{ github.event_name == 'workflow_dispatch' && (inputs.approval == 'PROCESS_TELEGRAM_COMMANDS_WITH_REPLIES' || inputs.approval == 'RECORD_CONFIRMED_TELEGRAM_TRANSACTION') && 'enabled' || vars.MORNING_BRIEF_TELEGRAM_REPLIES }}

@@ -70,10 +70,10 @@ jobs:
               env = commands[0]['env']
               scope = ("$" "{{ github.event_name == 'workflow_dispatch' && inputs.mode == "
                        "'telegram-portfolio' && 'approved-transaction' || 'watchlist-and-research' }}")
-              target = "$" "{{ inputs.mode == 'telegram-portfolio' && inputs.telegram_message_id || '' }}"
+              target = "$" "{{ inputs.mode == 'telegram-portfolio' && inputs.delivery_target || '' }}"
               gate = ("inputs.mode != 'telegram-portfolio' || "
                       "(inputs.approval == 'RECORD_CONFIRMED_TELEGRAM_TRANSACTION' && "
-                      "inputs.telegram_message_id != '' && github.run_attempt == 1)")
+                      "inputs.delivery_target != '' && github.run_attempt == 1)")
               if (env.get('TELEGRAM_COMMAND_SCOPE') != scope
                       or env.get('TELEGRAM_TARGET_MESSAGE_ID') != target
                       or "(github.event_name == 'workflow_dispatch' && inputs.mode == 'telegram-portfolio')" not in
