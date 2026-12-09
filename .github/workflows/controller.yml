@@ -4,7 +4,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [check, preview, dry-run, state-test, import, handoff-export, handoff-submit, aaa-refresh-export, cycle-prepare, autonomous-cycle, telegram-commands, telegram-status, delivery-status, delivery-activate, deliver, delivery-reconcile, portfolio-import]
+        options: [check, preview, dry-run, state-test, import, handoff-export, handoff-submit, aaa-refresh-export, cycle-prepare, autonomous-cycle, telegram-commands, telegram-portfolio, telegram-status, newsletter-probe, delivery-status, delivery-activate, deliver, delivery-reconcile, portfolio-import]
         default: check
       approval:
         type: string
@@ -31,7 +31,7 @@ on:
         type: string
         default: ''
       delivery_target:
-        description: 'brief-<id> or brief-<id>:<1|2>:<DELIVERED|NOT_DELIVERED> (reconcile)'
+        description: 'Brief ID, delivery reconciliation reference, or exact Telegram message ID for telegram-portfolio'
         type: string
         default: ''
   # Both schedules are inert until the owner sets repository-level variables:
@@ -61,10 +61,15 @@ jobs:
        inputs.mode == 'handoff-export' || inputs.mode == 'handoff-submit' ||
        inputs.mode == 'aaa-refresh-export' || inputs.mode == 'cycle-prepare' ||
        inputs.mode == 'autonomous-cycle' || inputs.mode == 'telegram-commands' ||
-       inputs.mode == 'telegram-status' ||
-       inputs.mode == 'delivery-status' || inputs.mode == 'delivery-activate' ||
+       inputs.mode == 'telegram-status' || inputs.mode == 'telegram-portfolio' ||
+       inputs.mode == 'newsletter-probe' || inputs.mode == 'delivery-status' || inputs.mode == 'delivery-activate' ||
        inputs.mode == 'deliver' || inputs.mode == 'delivery-reconcile' ||
        inputs.mode == 'portfolio-import') &&
+      (inputs.mode != 'newsletter-probe' ||
+       (inputs.approval == 'READ_ONLY_GMX_RESEARCH_INBOX' && github.run_attempt == 1)) &&
+      (inputs.mode != 'telegram-portfolio' ||
+       (inputs.approval == 'RECORD_CONFIRMED_TELEGRAM_TRANSACTION' &&
+        inputs.delivery_target != '' && github.run_attempt == 1)) &&
       (inputs.mode != 'portfolio-import' ||
        (inputs.approval == 'IMPORT_ORIGINAL_PORTFOLIO' && github.run_attempt == 1)) &&
       (inputs.mode != 'dry-run' || inputs.approval == 'APPROVE_NO_SEND_DRY_RUN') &&
@@ -99,11 +104,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      DISCOVERY_APPLICATION_SHA: f407ca359e1cb1620aa75a3eb56a3fc3422c0c47
+      DISCOVERY_APPLICATION_SHA: 80f0a2d30c0d08ecfed6bb17860d692321c1b518
     steps:
       - name: Validate immutable application pin
         env:
-          APP_PIN: f407ca359e1cb1620aa75a3eb56a3fc3422c0c47
+          APP_PIN: 80f0a2d30c0d08ecfed6bb17860d692321c1b518
         run: |
           python - <<'PY'
           import os, re
@@ -126,7 +131,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: DewayneRandall/investment-research-agent
-          ref: f407ca359e1cb1620aa75a3eb56a3fc3422c0c47
+          ref: 80f0a2d30c0d08ecfed6bb17860d692321c1b518
           token: ${{ secrets.APPLICATION_READ_TOKEN }}
           persist-credentials: false
           path: app
@@ -153,6 +158,14 @@ jobs:
         env:
           CONTROLLER_METADATA_TOKEN: ${{ github.token }}
         run: python -m investment_research.controller_trust
+      - name: Probe dedicated GMX research inbox (read only)
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'newsletter-probe'
+        working-directory: app
+        env:
+          GMX_PROBE_APPROVAL: ${{ inputs.approval }}
+          NEWSLETTER_IMAP_USERNAME: ${{ secrets.NEWSLETTER_IMAP_USERNAME }}
+          NEWSLETTER_IMAP_APP_PASSWORD: ${{ secrets.NEWSLETTER_IMAP_APP_PASSWORD }}
+        run: python -m investment_research.newsletter_mail
       - name: Verify configured Cloud handoff recipient (read only)
         if: >-
           github.event_name == 'workflow_dispatch' && inputs.mode == 'check' &&
@@ -264,6 +277,8 @@ jobs:
         env:
           CYCLE_MODE: prepare
           CYCLE_APPROVAL: ${{ inputs.approval }}
+          NEWSLETTER_IMAP_USERNAME: ${{ secrets.NEWSLETTER_IMAP_USERNAME }}
+          NEWSLETTER_IMAP_APP_PASSWORD: ${{ secrets.NEWSLETTER_IMAP_APP_PASSWORD }}
           DISCOVERY_STATE_KEY: ${{ secrets.DISCOVERY_STATE_KEY }}
           DISCOVERY_STATE_REPOSITORY: ${{ vars.DISCOVERY_STATE_REPOSITORY }}
           DISCOVERY_STATE_READ_TOKEN: ${{ secrets.DISCOVERY_STATE_READ_TOKEN }}
@@ -286,14 +301,17 @@ jobs:
           CODEX_RECIPIENT_SHA256: ${{ vars.CODEX_RECIPIENT_SHA256 }}
         run: python -m investment_research.autonomous
       - name: Owner Telegram commands - watchlist and Deep Dive requests
-        if: github.event.schedule == '7,22,37,52 * * * *' || inputs.mode == 'telegram-commands'
+        if: >-
+          github.event.schedule == '7,22,37,52 * * * *' || inputs.mode == 'telegram-commands' ||
+          (github.event_name == 'workflow_dispatch' && inputs.mode == 'telegram-portfolio')
         working-directory: app
         env:
           TELEGRAM_COMMAND_MODE: process
-          TELEGRAM_COMMAND_SCOPE: watchlist-and-research
+          TELEGRAM_COMMAND_SCOPE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'telegram-portfolio' && 'approved-transaction' || 'watchlist-and-research' }}
+          TELEGRAM_TARGET_MESSAGE_ID: ${{ inputs.mode == 'telegram-portfolio' && inputs.delivery_target || '' }}
           TELEGRAM_APPROVAL: ${{ inputs.approval }}
           MORNING_BRIEF_AUTOMATION: ${{ github.event_name == 'schedule' && vars.MORNING_BRIEF_TELEGRAM || '' }}
-          TELEGRAM_REPLIES: ${{ github.event_name == 'workflow_dispatch' && inputs.approval == 'PROCESS_TELEGRAM_COMMANDS_WITH_REPLIES' && 'enabled' || vars.MORNING_BRIEF_TELEGRAM_REPLIES }}
+          TELEGRAM_REPLIES: ${{ github.event_name == 'workflow_dispatch' && (inputs.approval == 'PROCESS_TELEGRAM_COMMANDS_WITH_REPLIES' || inputs.approval == 'RECORD_CONFIRMED_TELEGRAM_TRANSACTION') && 'enabled' || vars.MORNING_BRIEF_TELEGRAM_REPLIES }}
           DISCOVERY_STATE_KEY: ${{ secrets.DISCOVERY_STATE_KEY }}
           DISCOVERY_STATE_REPOSITORY: ${{ vars.DISCOVERY_STATE_REPOSITORY }}
           DISCOVERY_STATE_WRITE_TOKEN: ${{ secrets.DISCOVERY_STATE_WRITE_TOKEN }}

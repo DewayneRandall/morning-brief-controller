@@ -66,13 +66,30 @@ jobs:
           if commands and (commands[0]['run'].strip() != 'python -m investment_research.telegram_commands'
                            or 'PROCESS_TELEGRAM_COMMANDS' not in job['if']):
               raise SystemExit('Unapproved Telegram command route')
-          if commands and (
-                  commands[0]['env'].get('TELEGRAM_COMMAND_SCOPE') != 'watchlist-and-research'
-                  or "github.event_name == 'workflow_dispatch' && inputs.approval == "
-                     "'PROCESS_TELEGRAM_COMMANDS_WITH_REPLIES'" not in commands[0]['env'].get('TELEGRAM_REPLIES', '')
-                  or "'PROCESS_TELEGRAM_COMMANDS_WITH_REPLIES') && github.run_attempt == 1" not in
+          if commands:
+              env = commands[0]['env']
+              scope = ("$" "{{ github.event_name == 'workflow_dispatch' && inputs.mode == "
+                       "'telegram-portfolio' && 'approved-transaction' || 'watchlist-and-research' }}")
+              target = "$" "{{ inputs.mode == 'telegram-portfolio' && inputs.delivery_target || '' }}"
+              gate = ("inputs.mode != 'telegram-portfolio' || "
+                      "(inputs.approval == 'RECORD_CONFIRMED_TELEGRAM_TRANSACTION' && "
+                      "inputs.delivery_target != '' && github.run_attempt == 1)")
+              if (env.get('TELEGRAM_COMMAND_SCOPE') != scope
+                      or env.get('TELEGRAM_TARGET_MESSAGE_ID') != target
+                      or "(github.event_name == 'workflow_dispatch' && inputs.mode == 'telegram-portfolio')" not in
+                         ' '.join(commands[0]['if'].split())
+                      or 'PROCESS_TELEGRAM_COMMANDS_WITH_REPLIES' not in env.get('TELEGRAM_REPLIES', '')
+                      or gate not in ' '.join(job['if'].split())):
+                  raise SystemExit('One-time transaction requires the exact separately approved owner message')
+          gmx = [s for s in job['steps'] if 'GMX_PROBE_APPROVAL' in s.get('env', {})]
+          if (len(gmx) != 1
+                  or gmx[0]['if'] != "github.event_name == 'workflow_dispatch' && inputs.mode == 'newsletter-probe'"
+                  or gmx[0]['run'].strip() != 'python -m investment_research.newsletter_mail'
+                  or set(gmx[0]['env']) != {'GMX_PROBE_APPROVAL', 'NEWSLETTER_IMAP_USERNAME',
+                                          'NEWSLETTER_IMAP_APP_PASSWORD'}
+                  or "inputs.approval == 'READ_ONLY_GMX_RESEARCH_INBOX' && github.run_attempt == 1" not in
                      ' '.join(job['if'].split())):
-              raise SystemExit('One-time replies require explicit watchlist/research approval')
+              raise SystemExit('GMX probe must be manual and must receive only mailbox credentials')
           statuses = [s for s in job['steps'] if s.get('env', {}).get('TELEGRAM_COMMAND_MODE') == 'status']
           if len(statuses) != 1 or set(statuses[0]['env']) != {
                   'TELEGRAM_COMMAND_MODE', 'DISCOVERY_STATE_KEY',
