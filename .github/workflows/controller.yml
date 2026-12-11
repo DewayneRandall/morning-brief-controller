@@ -31,7 +31,7 @@ on:
         type: string
         default: ''
       delivery_target:
-        description: 'Brief ID, delivery reconciliation reference, or exact Telegram message ID for telegram-portfolio'
+        description: 'Brief ID, reconciliation reference, Telegram message ID, or exact Deep Dive request for handoff-export'
         type: string
         default: ''
   # Both schedules are inert until the owner sets repository-level variables:
@@ -243,6 +243,7 @@ jobs:
           CODEX_HANDOFF_APPROVAL: ${{ inputs.approval }}
           CODEX_RECIPIENT_PUBLIC_KEY: ${{ inputs.recipient_public_key }}
           CODEX_RECIPIENT_SHA256: ${{ inputs.recipient_sha256 }}
+          CODEX_DEEP_DIVE_RESUME_REQUEST: ${{ inputs.delivery_target }}
         run: python -m investment_research.codex_handoff --mode export
       - name: Validate encrypted Codex results and checkpoint existing Discovery state
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'handoff-submit'
