@@ -31,7 +31,7 @@ on:
         type: string
         default: ''
       delivery_target:
-        description: 'Brief ID, delivery reconciliation reference, or exact Telegram message ID for telegram-portfolio'
+        description: 'Brief ID, reconciliation reference, Telegram message ID, or exact Deep Dive request for handoff-export'
         type: string
         default: ''
   # Both schedules are inert until the owner sets repository-level variables:
@@ -104,11 +104,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      DISCOVERY_APPLICATION_SHA: 2df0b6dd0cc3ebc3ce4474c973a4ab468bad65fb
+      DISCOVERY_APPLICATION_SHA: 72ffa623a1123115e5e972310cbf08adf2ade2ce
     steps:
       - name: Validate immutable application pin
         env:
-          APP_PIN: 2df0b6dd0cc3ebc3ce4474c973a4ab468bad65fb
+          APP_PIN: 72ffa623a1123115e5e972310cbf08adf2ade2ce
         run: |
           python - <<'PY'
           import os, re
@@ -131,7 +131,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: DewayneRandall/investment-research-agent
-          ref: 2df0b6dd0cc3ebc3ce4474c973a4ab468bad65fb
+          ref: 72ffa623a1123115e5e972310cbf08adf2ade2ce
           token: ${{ secrets.APPLICATION_READ_TOKEN }}
           persist-credentials: false
           path: app
@@ -243,6 +243,7 @@ jobs:
           CODEX_HANDOFF_APPROVAL: ${{ inputs.approval }}
           CODEX_RECIPIENT_PUBLIC_KEY: ${{ inputs.recipient_public_key }}
           CODEX_RECIPIENT_SHA256: ${{ inputs.recipient_sha256 }}
+          CODEX_DEEP_DIVE_RESUME_REQUEST: ${{ inputs.delivery_target }}
         run: python -m investment_research.codex_handoff --mode export
       - name: Validate encrypted Codex results and checkpoint existing Discovery state
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'handoff-submit'
