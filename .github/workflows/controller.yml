@@ -104,11 +104,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      DISCOVERY_APPLICATION_SHA: 90073913f4e5856d4b59c50308a8960eec31b4c1
+      DISCOVERY_APPLICATION_SHA: 72ffa623a1123115e5e972310cbf08adf2ade2ce
     steps:
       - name: Validate immutable application pin
         env:
-          APP_PIN: 90073913f4e5856d4b59c50308a8960eec31b4c1
+          APP_PIN: 72ffa623a1123115e5e972310cbf08adf2ade2ce
         run: |
           python - <<'PY'
           import os, re
@@ -131,7 +131,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: DewayneRandall/investment-research-agent
-          ref: 90073913f4e5856d4b59c50308a8960eec31b4c1
+          ref: 72ffa623a1123115e5e972310cbf08adf2ade2ce
           token: ${{ secrets.APPLICATION_READ_TOKEN }}
           persist-credentials: false
           path: app
@@ -324,7 +324,6 @@ jobs:
         working-directory: app
         env:
           TELEGRAM_COMMAND_MODE: status
-          DISCOVERY_COMPACT_REHEARSAL_TAG: ${{ inputs.approval == 'VERIFY_COMPACT_STORAGE_READ_ONLY' && github.run_attempt == 1 && inputs.delivery_target || '' }}
           DISCOVERY_STATE_KEY: ${{ secrets.DISCOVERY_STATE_KEY }}
           DISCOVERY_STATE_REPOSITORY: ${{ vars.DISCOVERY_STATE_REPOSITORY }}
           DISCOVERY_STATE_READ_TOKEN: ${{ secrets.DISCOVERY_STATE_READ_TOKEN }}
