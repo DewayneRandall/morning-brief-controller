@@ -95,6 +95,31 @@ jobs:
                   'TELEGRAM_COMMAND_MODE', 'DISCOVERY_STATE_KEY',
                   'DISCOVERY_STATE_REPOSITORY', 'DISCOVERY_STATE_READ_TOKEN'}:
               raise SystemExit('Telegram status must use the independent read credential only')
+          compaction = [s for s in job['steps'] if 'DISCOVERY_COMPACT_MODE' in s.get('env', {})]
+          if len(compaction) != 2:
+              raise SystemExit('Expected separate read-only and write compaction steps')
+          readback, cutover = compaction
+          bindings = {'DISCOVERY_COMPACT_MODE', 'DISCOVERY_COMPACT_APPROVAL',
+                      'DISCOVERY_COMPACT_SOURCE', 'DISCOVERY_COMPACT_TARGET', 'DISCOVERY_COMPACT_TAG',
+                      'DISCOVERY_STATE_KEY', 'DISCOVERY_STATE_REPOSITORY', 'DISCOVERY_STATE_READ_TOKEN'}
+          if set(readback['env']) != bindings or set(cutover['env']) != bindings | {'DISCOVERY_STATE_WRITE_TOKEN'}:
+              raise SystemExit('Compaction credentials must be scoped by mode')
+          compaction_modes = {'compact-plan': 'VERIFY_COMPACT_STORAGE_READ_ONLY',
+                              'compact-verify': 'VERIFY_COMPACT_STORAGE_READBACK',
+                              'compact-apply': 'APPLY_BOUND_COMPACT_STORAGE_ONCE'}
+          condition = ' '.join(job['if'].split())
+          for mode, approval in compaction_modes.items():
+              gate = f"inputs.mode != '{mode}' || (inputs.approval == '{approval}' && github.run_attempt == 1"
+              if gate not in condition:
+                  raise SystemExit('Compaction approval must match the specific mode')
+          for step in compaction:
+              if (step['run'].strip() != 'python -m investment_research.compact_cutover'
+                  or not step['if'].startswith("github.event_name == 'workflow_dispatch' && github.run_attempt == 1")):
+                  raise SystemExit('Compaction must be an explicit first-attempt manual run')
+          if ("inputs.mode == 'compact-plan' || inputs.mode == 'compact-verify'" not in readback['if']
+              or "inputs.mode == 'compact-apply' && inputs.approval == 'APPLY_BOUND_COMPACT_STORAGE_ONCE'"
+                 not in cutover['if']):
+              raise SystemExit('Only the explicit write route may receive the write credential')
           if job['environment'] != 'cloud-discovery' or 'github.ref_protected' not in job['if']:
               raise SystemExit('Protected-main Environment boundary required')
           if 'secrets.' in str(job.get('env', {})):
