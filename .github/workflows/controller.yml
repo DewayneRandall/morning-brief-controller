@@ -4,7 +4,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [check, preview, dry-run, state-test, import, handoff-export, handoff-submit, aaa-refresh-export, cycle-prepare, autonomous-cycle, telegram-commands, telegram-portfolio, telegram-status, newsletter-probe, delivery-status, delivery-activate, deliver, delivery-reconcile, portfolio-import]
+        options: [check, preview, dry-run, state-test, import, handoff-export, handoff-submit, aaa-refresh-export, cycle-prepare, autonomous-cycle, telegram-commands, telegram-portfolio, telegram-status, newsletter-probe, delivery-status, delivery-activate, deliver, delivery-reconcile, portfolio-import, compact-plan, compact-apply, compact-verify]
         default: check
       approval:
         type: string
@@ -31,7 +31,7 @@ on:
         type: string
         default: ''
       delivery_target:
-        description: 'Brief ID, reconciliation reference, Telegram message ID, or exact Deep Dive request for handoff-export'
+        description: 'Brief ID, reconciliation reference, Telegram message ID, Deep Dive request, or exact compaction backup tag'
         type: string
         default: ''
   # Both schedules are inert until the owner sets repository-level variables:
@@ -64,7 +64,16 @@ jobs:
        inputs.mode == 'telegram-status' || inputs.mode == 'telegram-portfolio' ||
        inputs.mode == 'newsletter-probe' || inputs.mode == 'delivery-status' || inputs.mode == 'delivery-activate' ||
        inputs.mode == 'deliver' || inputs.mode == 'delivery-reconcile' ||
-       inputs.mode == 'portfolio-import') &&
+       inputs.mode == 'portfolio-import' || inputs.mode == 'compact-plan' ||
+       inputs.mode == 'compact-apply' || inputs.mode == 'compact-verify') &&
+      (inputs.mode != 'compact-plan' ||
+       (inputs.approval == 'VERIFY_COMPACT_STORAGE_READ_ONLY' && github.run_attempt == 1)) &&
+      (inputs.mode != 'compact-apply' ||
+       (inputs.approval == 'APPLY_BOUND_COMPACT_STORAGE_ONCE' && github.run_attempt == 1 &&
+        inputs.snapshot_commit != '' && inputs.snapshot_sha256 != '' && inputs.delivery_target != '')) &&
+      (inputs.mode != 'compact-verify' ||
+       (inputs.approval == 'VERIFY_COMPACT_STORAGE_READBACK' && github.run_attempt == 1 &&
+        inputs.snapshot_commit != '' && inputs.snapshot_sha256 != '' && inputs.delivery_target != '')) &&
       (inputs.mode != 'newsletter-probe' ||
        (inputs.approval == 'READ_ONLY_GMX_RESEARCH_INBOX' && github.run_attempt == 1)) &&
       (inputs.mode != 'telegram-portfolio' ||
@@ -104,15 +113,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      DISCOVERY_APPLICATION_SHA: 72ffa623a1123115e5e972310cbf08adf2ade2ce
+      DISCOVERY_APPLICATION_SHA: >-
+        ${{ (inputs.mode == 'compact-plan' || inputs.mode == 'compact-apply' ||
+            inputs.mode == 'compact-verify') && '2a0d43b761c80f30fe1f9bfb8810518134199848' ||
+            '72ffa623a1123115e5e972310cbf08adf2ade2ce' }}
     steps:
       - name: Validate immutable application pin
-        env:
-          APP_PIN: 72ffa623a1123115e5e972310cbf08adf2ade2ce
         run: |
           python - <<'PY'
           import os, re
-          if not re.fullmatch('[0-9a-f]{40}', os.environ['APP_PIN']):
+          if not re.fullmatch('[0-9a-f]{40}', os.environ['DISCOVERY_APPLICATION_SHA']):
               raise SystemExit('Reviewed immutable application pin required')
           PY
       - name: Verify private application before executing its pinned code
@@ -131,7 +141,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: DewayneRandall/investment-research-agent
-          ref: 72ffa623a1123115e5e972310cbf08adf2ade2ce
+          ref: ${{ env.DISCOVERY_APPLICATION_SHA }}
           token: ${{ secrets.APPLICATION_READ_TOKEN }}
           persist-credentials: false
           path: app
@@ -158,6 +168,37 @@ jobs:
         env:
           CONTROLLER_METADATA_TOKEN: ${{ github.token }}
         run: python -m investment_research.controller_trust
+      - name: Plan or independently verify exact storage compaction (read only)
+        if: >-
+          github.event_name == 'workflow_dispatch' && github.run_attempt == 1 &&
+          (inputs.mode == 'compact-plan' || inputs.mode == 'compact-verify')
+        working-directory: app
+        env:
+          DISCOVERY_COMPACT_MODE: ${{ inputs.mode }}
+          DISCOVERY_COMPACT_APPROVAL: ${{ inputs.approval }}
+          DISCOVERY_COMPACT_SOURCE: ${{ inputs.snapshot_commit }}
+          DISCOVERY_COMPACT_TARGET: ${{ inputs.snapshot_sha256 }}
+          DISCOVERY_COMPACT_TAG: ${{ inputs.delivery_target }}
+          DISCOVERY_STATE_KEY: ${{ secrets.DISCOVERY_STATE_KEY }}
+          DISCOVERY_STATE_REPOSITORY: ${{ vars.DISCOVERY_STATE_REPOSITORY }}
+          DISCOVERY_STATE_READ_TOKEN: ${{ secrets.DISCOVERY_STATE_READ_TOKEN }}
+        run: python -m investment_research.compact_cutover
+      - name: Write the exact approved compact storage state (one time)
+        if: >-
+          github.event_name == 'workflow_dispatch' && github.run_attempt == 1 &&
+          inputs.mode == 'compact-apply' && inputs.approval == 'APPLY_BOUND_COMPACT_STORAGE_ONCE'
+        working-directory: app
+        env:
+          DISCOVERY_COMPACT_MODE: ${{ inputs.mode }}
+          DISCOVERY_COMPACT_APPROVAL: ${{ inputs.approval }}
+          DISCOVERY_COMPACT_SOURCE: ${{ inputs.snapshot_commit }}
+          DISCOVERY_COMPACT_TARGET: ${{ inputs.snapshot_sha256 }}
+          DISCOVERY_COMPACT_TAG: ${{ inputs.delivery_target }}
+          DISCOVERY_STATE_KEY: ${{ secrets.DISCOVERY_STATE_KEY }}
+          DISCOVERY_STATE_REPOSITORY: ${{ vars.DISCOVERY_STATE_REPOSITORY }}
+          DISCOVERY_STATE_READ_TOKEN: ${{ secrets.DISCOVERY_STATE_READ_TOKEN }}
+          DISCOVERY_STATE_WRITE_TOKEN: ${{ secrets.DISCOVERY_STATE_WRITE_TOKEN }}
+        run: python -m investment_research.compact_cutover
       - name: Probe dedicated GMX research inbox (read only)
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'newsletter-probe'
         working-directory: app
