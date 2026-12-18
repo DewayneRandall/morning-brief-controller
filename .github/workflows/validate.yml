@@ -90,6 +90,20 @@ jobs:
                   or "inputs.approval == 'READ_ONLY_GMX_RESEARCH_INBOX' && github.run_attempt == 1" not in
                      ' '.join(job['if'].split())):
               raise SystemExit('GMX probe must be manual and must receive only mailbox credentials')
+          gmx_reviews = [s for s in job['steps'] if 'GMX_PUBLISHER_REVIEW_APPROVAL' in s.get('env', {})]
+          if (len(gmx_reviews) != 1 or gmx_reviews[0]['if'] !=
+                  "github.event_name == 'workflow_dispatch' && inputs.mode == 'newsletter-publishers'"
+                  or gmx_reviews[0]['run'].strip() != 'python -m investment_research.newsletter_review'
+                  or gmx_reviews[0]['env'].get('CODEX_RECIPIENT_PUBLIC_KEY') != '$' '{{ vars.CODEX_RECIPIENT_PUBLIC_KEY }}'
+                  or gmx_reviews[0]['env'].get('CODEX_RECIPIENT_SHA256') != '$' '{{ vars.CODEX_RECIPIENT_SHA256 }}'
+                  or "inputs.approval == 'VERIFY_GMX_PUBLISHER_HEADERS_ONLY' && github.run_attempt == 1" not in
+                     ' '.join(job['if'].split())):
+              raise SystemExit('GMX publisher review must be manual and use the registered recipient')
+          for step in job['steps']:
+              if 'GMX_NEWSLETTER_ALLOWLIST' in step.get('env', {}):
+                  if (step['if'] != "github.event_name == 'workflow_dispatch' && inputs.mode == 'cycle-prepare'"
+                          or 'GMX_NEWSLETTER_ALLOWLIST_SHA256' not in step['env']):
+                      raise SystemExit('GMX full material requires the bound allowlist in a manual acquisition')
           statuses = [s for s in job['steps'] if s.get('env', {}).get('TELEGRAM_COMMAND_MODE') == 'status']
           if len(statuses) != 1 or set(statuses[0]['env']) != {
                   'TELEGRAM_COMMAND_MODE', 'DISCOVERY_STATE_KEY',

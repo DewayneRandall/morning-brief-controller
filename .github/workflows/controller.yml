@@ -4,7 +4,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [check, preview, dry-run, state-test, import, handoff-export, handoff-submit, aaa-refresh-export, cycle-prepare, autonomous-cycle, telegram-commands, telegram-portfolio, telegram-status, newsletter-probe, delivery-status, delivery-activate, deliver, delivery-reconcile, portfolio-import, compact-plan, compact-apply, compact-verify]
+        options: [check, preview, dry-run, state-test, import, handoff-export, handoff-submit, aaa-refresh-export, cycle-prepare, autonomous-cycle, telegram-commands, telegram-portfolio, telegram-status, newsletter-probe, newsletter-publishers, delivery-status, delivery-activate, deliver, delivery-reconcile, portfolio-import, compact-plan, compact-apply, compact-verify]
         default: check
       approval:
         type: string
@@ -62,7 +62,8 @@ jobs:
        inputs.mode == 'aaa-refresh-export' || inputs.mode == 'cycle-prepare' ||
        inputs.mode == 'autonomous-cycle' || inputs.mode == 'telegram-commands' ||
        inputs.mode == 'telegram-status' || inputs.mode == 'telegram-portfolio' ||
-       inputs.mode == 'newsletter-probe' || inputs.mode == 'delivery-status' || inputs.mode == 'delivery-activate' ||
+       inputs.mode == 'newsletter-probe' || inputs.mode == 'newsletter-publishers' ||
+       inputs.mode == 'delivery-status' || inputs.mode == 'delivery-activate' ||
        inputs.mode == 'deliver' || inputs.mode == 'delivery-reconcile' ||
        inputs.mode == 'portfolio-import' || inputs.mode == 'compact-plan' ||
        inputs.mode == 'compact-apply' || inputs.mode == 'compact-verify') &&
@@ -76,6 +77,8 @@ jobs:
         inputs.snapshot_commit != '' && inputs.snapshot_sha256 != '' && inputs.delivery_target != '')) &&
       (inputs.mode != 'newsletter-probe' ||
        (inputs.approval == 'READ_ONLY_GMX_RESEARCH_INBOX' && github.run_attempt == 1)) &&
+      (inputs.mode != 'newsletter-publishers' ||
+       (inputs.approval == 'VERIFY_GMX_PUBLISHER_HEADERS_ONLY' && github.run_attempt == 1)) &&
       (inputs.mode != 'telegram-portfolio' ||
        (inputs.approval == 'RECORD_CONFIRMED_TELEGRAM_TRANSACTION' &&
         inputs.delivery_target != '' && github.run_attempt == 1)) &&
@@ -116,7 +119,7 @@ jobs:
       DISCOVERY_APPLICATION_SHA: >-
         ${{ (inputs.mode == 'compact-plan' || inputs.mode == 'compact-apply' ||
             inputs.mode == 'compact-verify') && '2a0d43b761c80f30fe1f9bfb8810518134199848' ||
-            '72ffa623a1123115e5e972310cbf08adf2ade2ce' }}
+            '1de1d642de983592a7bcc2ee86006ba015abaaff' }}
     steps:
       - name: Validate immutable application pin
         run: |
@@ -207,6 +210,20 @@ jobs:
           NEWSLETTER_IMAP_USERNAME: ${{ secrets.NEWSLETTER_IMAP_USERNAME }}
           NEWSLETTER_IMAP_APP_PASSWORD: ${{ secrets.NEWSLETTER_IMAP_APP_PASSWORD }}
         run: python -m investment_research.newsletter_mail
+      - name: Verify GMX publisher signatures and encrypt the sender list
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'newsletter-publishers'
+        working-directory: app
+        env:
+          GMX_PUBLISHER_REVIEW_APPROVAL: ${{ inputs.approval }}
+          NEWSLETTER_IMAP_USERNAME: ${{ secrets.NEWSLETTER_IMAP_USERNAME }}
+          NEWSLETTER_IMAP_APP_PASSWORD: ${{ secrets.NEWSLETTER_IMAP_APP_PASSWORD }}
+          CODEX_RECIPIENT_PUBLIC_KEY: ${{ vars.CODEX_RECIPIENT_PUBLIC_KEY }}
+          CODEX_RECIPIENT_SHA256: ${{ vars.CODEX_RECIPIENT_SHA256 }}
+          DISCOVERY_STATE_KEY: ${{ secrets.DISCOVERY_STATE_KEY }}
+          DISCOVERY_STATE_REPOSITORY: ${{ vars.DISCOVERY_STATE_REPOSITORY }}
+          DISCOVERY_STATE_READ_TOKEN: ${{ secrets.DISCOVERY_STATE_READ_TOKEN }}
+          DISCOVERY_STATE_WRITE_TOKEN: ${{ secrets.DISCOVERY_STATE_WRITE_TOKEN }}
+        run: python -m investment_research.newsletter_review
       - name: Verify configured Cloud handoff recipient (read only)
         if: >-
           github.event_name == 'workflow_dispatch' && inputs.mode == 'check' &&
@@ -321,6 +338,8 @@ jobs:
           CYCLE_APPROVAL: ${{ inputs.approval }}
           NEWSLETTER_IMAP_USERNAME: ${{ secrets.NEWSLETTER_IMAP_USERNAME }}
           NEWSLETTER_IMAP_APP_PASSWORD: ${{ secrets.NEWSLETTER_IMAP_APP_PASSWORD }}
+          GMX_NEWSLETTER_ALLOWLIST: ${{ secrets.GMX_NEWSLETTER_ALLOWLIST }}
+          GMX_NEWSLETTER_ALLOWLIST_SHA256: ${{ vars.GMX_NEWSLETTER_ALLOWLIST_SHA256 }}
           DISCOVERY_STATE_KEY: ${{ secrets.DISCOVERY_STATE_KEY }}
           DISCOVERY_STATE_REPOSITORY: ${{ vars.DISCOVERY_STATE_REPOSITORY }}
           DISCOVERY_STATE_READ_TOKEN: ${{ secrets.DISCOVERY_STATE_READ_TOKEN }}
