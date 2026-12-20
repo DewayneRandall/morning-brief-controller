@@ -4,7 +4,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [check, preview, dry-run, state-test, import, handoff-export, handoff-submit, aaa-refresh-export, cycle-prepare, autonomous-cycle, telegram-commands, telegram-portfolio, telegram-status, newsletter-probe, newsletter-publishers, delivery-status, delivery-activate, deliver, delivery-reconcile, portfolio-import, compact-plan, compact-apply, compact-verify]
+        options: [check, preview, dry-run, state-test, import, handoff-export, handoff-submit, aaa-refresh-export, cycle-prepare, autonomous-cycle, telegram-commands, telegram-portfolio, telegram-status, newsletter-probe, newsletter-publishers, delivery-status, delivery-activate, deliver, delivery-reconcile, portfolio-import, portfolio-monitor, compact-plan, compact-apply, compact-verify]
         default: check
       approval:
         type: string
@@ -65,7 +65,7 @@ jobs:
        inputs.mode == 'newsletter-probe' || inputs.mode == 'newsletter-publishers' ||
        inputs.mode == 'delivery-status' || inputs.mode == 'delivery-activate' ||
        inputs.mode == 'deliver' || inputs.mode == 'delivery-reconcile' ||
-       inputs.mode == 'portfolio-import' || inputs.mode == 'compact-plan' ||
+       inputs.mode == 'portfolio-import' || inputs.mode == 'portfolio-monitor' || inputs.mode == 'compact-plan' ||
        inputs.mode == 'compact-apply' || inputs.mode == 'compact-verify') &&
       (inputs.mode != 'compact-plan' ||
        (inputs.approval == 'VERIFY_COMPACT_STORAGE_READ_ONLY' && github.run_attempt == 1)) &&
@@ -84,6 +84,9 @@ jobs:
         inputs.delivery_target != '' && github.run_attempt == 1)) &&
       (inputs.mode != 'portfolio-import' ||
        (inputs.approval == 'IMPORT_ORIGINAL_PORTFOLIO' && github.run_attempt == 1)) &&
+      (inputs.mode != 'portfolio-monitor' ||
+       (inputs.approval == 'RUN_PRIVATE_PORTFOLIO_MONITOR_ONCE' &&
+        inputs.snapshot_commit != '' && github.run_attempt == 1)) &&
       (inputs.mode != 'dry-run' || inputs.approval == 'APPROVE_NO_SEND_DRY_RUN') &&
       (inputs.mode != 'cycle-prepare' ||
        (inputs.approval == 'PREPARE_MORNING_BRIEF_CYCLE' && github.run_attempt == 1)) &&
@@ -119,8 +122,7 @@ jobs:
       DISCOVERY_APPLICATION_SHA: >-
         ${{ (inputs.mode == 'compact-plan' || inputs.mode == 'compact-apply' ||
             inputs.mode == 'compact-verify') && '2a0d43b761c80f30fe1f9bfb8810518134199848' ||
-            inputs.mode == 'newsletter-publishers' && '7344c7014d030f8976edf660450d245794b08dcf' ||
-            '1de1d642de983592a7bcc2ee86006ba015abaaff' }}
+            '0c65e0aedce762d43e3b248d7a3eb86df05c7478' }}
     steps:
       - name: Validate immutable application pin
         run: |
@@ -399,6 +401,19 @@ jobs:
           DISCOVERY_STATE_REPOSITORY: ${{ vars.DISCOVERY_STATE_REPOSITORY }}
           DISCOVERY_STATE_READ_TOKEN: ${{ secrets.DISCOVERY_STATE_READ_TOKEN }}
         run: python -m investment_research.brief_delivery
+      - name: Checkpoint bound private portfolio monitoring
+        if: >-
+          github.event_name == 'workflow_dispatch' && github.run_attempt == 1 &&
+          inputs.mode == 'portfolio-monitor' && inputs.approval == 'RUN_PRIVATE_PORTFOLIO_MONITOR_ONCE'
+        working-directory: app
+        env:
+          PORTFOLIO_MONITOR_APPROVAL: ${{ inputs.approval }}
+          PORTFOLIO_MONITOR_SOURCE: ${{ inputs.snapshot_commit }}
+          DISCOVERY_STATE_KEY: ${{ secrets.DISCOVERY_STATE_KEY }}
+          DISCOVERY_STATE_REPOSITORY: ${{ vars.DISCOVERY_STATE_REPOSITORY }}
+          DISCOVERY_STATE_READ_TOKEN: ${{ secrets.DISCOVERY_STATE_READ_TOKEN }}
+          DISCOVERY_STATE_WRITE_TOKEN: ${{ secrets.DISCOVERY_STATE_WRITE_TOKEN }}
+        run: python -m investment_research.portfolio_monitor
       - name: Record owner activation or reconciliation (no send)
         if: >-
           github.event_name == 'workflow_dispatch' &&
