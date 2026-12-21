@@ -109,6 +109,23 @@ jobs:
                   'TELEGRAM_COMMAND_MODE', 'DISCOVERY_STATE_KEY',
                   'DISCOVERY_STATE_REPOSITORY', 'DISCOVERY_STATE_READ_TOKEN'}:
               raise SystemExit('Telegram status must use the independent read credential only')
+          monitors = [s for s in job['steps'] if 'PORTFOLIO_MONITOR_APPROVAL' in s.get('env', {})]
+          monitor_gate = ("inputs.mode != 'portfolio-monitor' || "
+                          "(inputs.approval == 'RUN_PRIVATE_PORTFOLIO_MONITOR_ONCE' && "
+                          "inputs.snapshot_commit != '' && github.run_attempt == 1)")
+          if (len(monitors) != 1 or monitor_gate not in ' '.join(job['if'].split())
+                  or ' '.join(monitors[0]['if'].split()) !=
+                  "github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && "
+                  "inputs.mode == 'portfolio-monitor' && inputs.approval == 'RUN_PRIVATE_PORTFOLIO_MONITOR_ONCE'"
+                  or monitors[0]['run'].strip() != 'python -m investment_research.portfolio_monitor'
+                  or set(monitors[0]['env']) != {'PORTFOLIO_MONITOR_APPROVAL', 'PORTFOLIO_MONITOR_SOURCE',
+                                                'DISCOVERY_STATE_KEY', 'DISCOVERY_STATE_REPOSITORY',
+                                                'DISCOVERY_STATE_READ_TOKEN', 'DISCOVERY_STATE_WRITE_TOKEN'}
+                  or monitors[0]['env']['PORTFOLIO_MONITOR_APPROVAL'] != '$' '{{ inputs.approval }}'
+                  or monitors[0]['env']['PORTFOLIO_MONITOR_SOURCE'] != '$' '{{ inputs.snapshot_commit }}'
+                  or monitors[0]['env']['DISCOVERY_STATE_READ_TOKEN'] != '$' '{{ secrets.DISCOVERY_STATE_READ_TOKEN }}'
+                  or monitors[0]['env']['DISCOVERY_STATE_WRITE_TOKEN'] != '$' '{{ secrets.DISCOVERY_STATE_WRITE_TOKEN }}'):
+              raise SystemExit('Private monitoring requires exact manual approval, source commit and data-only credentials')
           compaction = [s for s in job['steps'] if 'DISCOVERY_COMPACT_MODE' in s.get('env', {})]
           if len(compaction) != 2:
               raise SystemExit('Expected separate read-only and write compaction steps')

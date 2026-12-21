@@ -87,6 +87,11 @@ approval phrase and the first run attempt; logs carry fixed status labels only.
 - `portfolio-import` (`IMPORT_ORIGINAL_PORTFOLIO`, `snapshot_commit`/`snapshot_sha256` =
   the owner-pushed `portfolio-recovery` ciphertext commit/checksum): validates the
   ORIGINAL portfolio bundle and imports it once under `personal/`; never overwrites.
+- `portfolio-monitor` (`RUN_PRIVATE_PORTFOLIO_MONITOR_ONCE`, `snapshot_commit` = the
+  exact approved production checkpoint): checks the active portfolio and watchlist
+  inside the protected controller. The run stores private monitoring evidence in the
+  encrypted state and independently reads back the new checkpoint. The job summary
+  carries aggregate coverage only. No Telegram step runs in this mode.
 
 Schedules are inert until the owner sets the Environment variables:
 `MORNING_BRIEF_AUTONOMOUS=enabled` (6-hourly `autonomous-cycle`: export when due, submit
@@ -98,6 +103,10 @@ Telegram brief delivery stays the separately approved `deliver` mode.
 - `newsletter-probe` with `READ_ONLY_GMX_RESEARCH_INBOX` checks the two GMX
   secret bindings and reads headers over TLS. Its output contains only counts
   and status codes. The step has no production state credentials.
+- `newsletter-publishers` with `VERIFY_GMX_PUBLISHER_HEADERS_ONLY` checks DKIM over
+  the read-only GMX connection. Sender results and aggregate parser rejection
+  reasons are encrypted to the registered recipient. The existing sender, signature
+  and full-body approval requirements remain in force.
 - If a transaction arrives during `telegram-commands`, it is journaled as
   unexecuted and later commands continue. Submit that transaction as a new
   confirmed message for the separately approved single-transaction run.
