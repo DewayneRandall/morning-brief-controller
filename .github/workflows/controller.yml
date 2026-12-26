@@ -122,7 +122,7 @@ jobs:
       DISCOVERY_APPLICATION_SHA: >-
         ${{ (inputs.mode == 'compact-plan' || inputs.mode == 'compact-apply' ||
             inputs.mode == 'compact-verify') && '2a0d43b761c80f30fe1f9bfb8810518134199848' ||
-            '810bc36b6dd4e295ed7cb1b41f7362508414fbd9' }}
+            'f472bf36ddb683d2b3270344c8ebd797d9177edd' }}
     steps:
       - name: Validate immutable application pin
         run: |
@@ -357,6 +357,8 @@ jobs:
           CYCLE_MODE: prepare
           CYCLE_APPROVAL: ${{ inputs.approval }}
           MORNING_BRIEF_AUTOMATION: ${{ github.event_name == 'schedule' && vars.MORNING_BRIEF_AUTONOMOUS || '' }}
+          NEWSLETTER_IMAP_USERNAME: ${{ secrets.NEWSLETTER_IMAP_USERNAME }}
+          NEWSLETTER_IMAP_APP_PASSWORD: ${{ secrets.NEWSLETTER_IMAP_APP_PASSWORD }}
           DISCOVERY_STATE_KEY: ${{ secrets.DISCOVERY_STATE_KEY }}
           DISCOVERY_STATE_REPOSITORY: ${{ vars.DISCOVERY_STATE_REPOSITORY }}
           DISCOVERY_STATE_READ_TOKEN: ${{ secrets.DISCOVERY_STATE_READ_TOKEN }}

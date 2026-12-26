@@ -99,6 +99,13 @@ jobs:
                   or "inputs.approval == 'VERIFY_GMX_PUBLISHER_HEADERS_ONLY' && github.run_attempt == 1" not in
                      ' '.join(job['if'].split())):
               raise SystemExit('GMX publisher review must be manual and use the registered recipient')
+          cycle = [s for s in job['steps'] if s.get('run', '').strip() ==
+                   'python -m investment_research.autonomous']
+          if (len(cycle) != 1 or cycle[0]['if'] !=
+                  "github.event.schedule == '23 */6 * * *' || inputs.mode == 'autonomous-cycle'"
+                  or not {'NEWSLETTER_IMAP_USERNAME', 'NEWSLETTER_IMAP_APP_PASSWORD'} <= cycle[0]['env'].keys()
+                  or 'GMX_NEWSLETTER_ALLOWLIST' in cycle[0]['env']):
+              raise SystemExit('Autonomous GMX use is signed-header discovery only')
           for step in job['steps']:
               if 'GMX_NEWSLETTER_ALLOWLIST' in step.get('env', {}):
                   if (step['if'] != "github.event_name == 'workflow_dispatch' && inputs.mode == 'cycle-prepare'"
