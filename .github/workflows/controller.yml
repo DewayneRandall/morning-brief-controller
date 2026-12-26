@@ -122,7 +122,7 @@ jobs:
       DISCOVERY_APPLICATION_SHA: >-
         ${{ (inputs.mode == 'compact-plan' || inputs.mode == 'compact-apply' ||
             inputs.mode == 'compact-verify') && '2a0d43b761c80f30fe1f9bfb8810518134199848' ||
-            '0ea8b0bd1d77da8466cc26eb060540058c15c096' }}
+            '8c91bc86a1fbb73f792a89cfc0aee08daf621778' }}
     steps:
       - name: Validate immutable application pin
         run: |
