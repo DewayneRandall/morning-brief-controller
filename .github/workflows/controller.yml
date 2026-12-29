@@ -176,6 +176,11 @@ jobs:
         working-directory: app
         env:
           CONTROLLER_METADATA_TOKEN: ${{ github.token }}
+          MORNING_BRIEF_AUTOMATION: >-
+            ${{ github.event_name == 'schedule' && ((github.event.schedule == '7,22,37,52 * * * *' &&
+                vars.MORNING_BRIEF_TELEGRAM == 'enabled') ||
+                ((github.event.schedule == '23 */6 * * *' || github.event.schedule == '0,15,30,45 6,7,8 * * *') &&
+                 vars.MORNING_BRIEF_AUTONOMOUS == 'enabled')) && 'enabled' || '' }}
         run: python -m investment_research.controller_trust
       - name: Plan or independently verify exact storage compaction (read only)
         if: >-

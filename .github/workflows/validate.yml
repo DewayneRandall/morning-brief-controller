@@ -48,6 +48,18 @@ jobs:
                       f"github.event.schedule == {cron} && {gate}" not in condition
                       for cron, gate in gates.items()):
                   raise SystemExit('Every schedule requires its owner variable')
+              trust = [step for step in job['steps'] if step.get('run') ==
+                       'python -m investment_research.controller_trust']
+              approval = (' '.join(trust[0]['env'].get('MORNING_BRIEF_AUTOMATION', '').split())
+                          if len(trust) == 1 else '')
+              dollar = '$'
+              if approval != (dollar + "{{ github.event_name == 'schedule' && "
+                      "((github.event.schedule == '7,22,37,52 * * * *' && "
+                      "vars.MORNING_BRIEF_TELEGRAM == 'enabled') || "
+                      "((github.event.schedule == '23 */6 * * *' || "
+                      "github.event.schedule == '0,15,30,45 6,7,8 * * *') && "
+                      "vars.MORNING_BRIEF_AUTONOMOUS == 'enabled')) && 'enabled' || '' }}"):
+                  raise SystemExit('Scheduled preflight must receive the matching owner approval')
               allowed = ('Install audio decoder', 'Scheduled cycle', 'Owner Telegram commands')
               for step in job['steps']:
                   if 'schedule' in str(step.get('if', '')) and not step.get(
