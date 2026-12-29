@@ -34,13 +34,14 @@ on:
         description: 'Brief ID, reconciliation reference, Telegram message ID, Deep Dive request, or exact compaction backup tag'
         type: string
         default: ''
-  # Both schedules are inert until the owner sets repository-level variables:
-  # MORNING_BRIEF_AUTONOMOUS=enabled  -> '23 */6': export a cycle handoff when due (once per
-  #   72 h) or submit the Codex Cloud response; never sends Telegram.
+  # Schedules are inert until the owner sets repository-level variables.
+  # MORNING_BRIEF_AUTONOMOUS=enabled: prepare a Berlin-day cycle or poll for its response.
+  # The morning triggers cover both UTC offsets. The six-hour trigger supports recovery.
   # MORNING_BRIEF_TELEGRAM=enabled    -> '7,22,37,52': apply owner Telegram commands
   #   (replies only with MORNING_BRIEF_TELEGRAM_REPLIES=enabled).
   schedule:
     - cron: '23 */6 * * *'
+    - cron: '0,15,30,45 6,7,8 * * *'
     - cron: '7,22,37,52 * * * *'
 permissions:
   contents: read
@@ -54,6 +55,7 @@ jobs:
       github.ref == 'refs/heads/main' && github.ref_protected &&
       ((github.event_name == 'schedule' && github.run_attempt == 1 &&
         ((github.event.schedule == '23 */6 * * *' && vars.MORNING_BRIEF_AUTONOMOUS == 'enabled') ||
+         (github.event.schedule == '0,15,30,45 6,7,8 * * *' && vars.MORNING_BRIEF_AUTONOMOUS == 'enabled') ||
          (github.event.schedule == '7,22,37,52 * * * *' && vars.MORNING_BRIEF_TELEGRAM == 'enabled'))) ||
       (github.event_name == 'workflow_dispatch' &&
       (inputs.mode == 'check' || inputs.mode == 'preview' ||
@@ -122,7 +124,7 @@ jobs:
       DISCOVERY_APPLICATION_SHA: >-
         ${{ (inputs.mode == 'compact-plan' || inputs.mode == 'compact-apply' ||
             inputs.mode == 'compact-verify') && '2a0d43b761c80f30fe1f9bfb8810518134199848' ||
-            '8c91bc86a1fbb73f792a89cfc0aee08daf621778' }}
+            'f257185f71fad75935c0bcebe59553759d8a9d31' }}
     steps:
       - name: Validate immutable application pin
         run: |
@@ -163,7 +165,8 @@ jobs:
           fi
       - name: Install audio decoder for podcast boundary verification
         if: >-
-          github.event.schedule == '23 */6 * * *' || inputs.mode == 'dry-run' ||
+          github.event.schedule == '23 */6 * * *' ||
+          github.event.schedule == '0,15,30,45 6,7,8 * * *' || inputs.mode == 'dry-run' ||
           inputs.mode == 'cycle-prepare' || inputs.mode == 'aaa-refresh-export' ||
           inputs.mode == 'autonomous-cycle'
         run: |
@@ -351,7 +354,9 @@ jobs:
           CODEX_RECIPIENT_SHA256: ${{ inputs.recipient_sha256 }}
         run: python -m investment_research.brief_cycle
       - name: Scheduled cycle - export handoff when due or submit Codex Cloud response (never sends)
-        if: github.event.schedule == '23 */6 * * *' || inputs.mode == 'autonomous-cycle'
+        if: >-
+          github.event.schedule == '23 */6 * * *' ||
+          github.event.schedule == '0,15,30,45 6,7,8 * * *' || inputs.mode == 'autonomous-cycle'
         working-directory: app
         env:
           CYCLE_MODE: prepare

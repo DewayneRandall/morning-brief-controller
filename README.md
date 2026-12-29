@@ -66,7 +66,7 @@ approval phrase and the first run attempt; logs carry fixed status labels only.
   with a recipient, a fresh encrypted handoff.
 - `autonomous-cycle` (`PREPARE_MORNING_BRIEF_CYCLE`): one scheduled-cycle step. If the
   newest handoff carries a Codex Cloud response for the current state, it is validated
-  exactly like `handoff-submit` and a PREPARED brief is saved; otherwise, when the 72-hour
+  exactly like `handoff-submit` and a PREPARED brief is saved; otherwise, when the Berlin-day
   cycle is due, all sources are acquired and a handoff is exported for the persistent Codex
   Cloud recipient (variables `CODEX_RECIPIENT_PUBLIC_KEY`, `CODEX_RECIPIENT_SHA256`; the
   private key exists only in the Codex Cloud environment). It never sends.
@@ -93,10 +93,16 @@ approval phrase and the first run attempt; logs carry fixed status labels only.
   encrypted state and independently reads back the new checkpoint. The job summary
   carries aggregate coverage only. No Telegram step runs in this mode.
 
-Schedules are inert until the owner sets the Environment variables:
+Schedules are inert until the owner sets the repository Actions variables:
 `MORNING_BRIEF_AUTONOMOUS=enabled` (6-hourly `autonomous-cycle`: export when due, submit
 when answered) and `MORNING_BRIEF_TELEGRAM=enabled` (15-minute `telegram-commands`).
-Telegram brief delivery stays the separately approved `deliver` mode.
+The no-send cycle also has quarter-hour triggers from 06:00 through 08:45 UTC
+to cover the 08:15 Europe/Berlin start and subsequent handoff polling in both seasons.
+The application uses the Berlin calendar date to decide when a new acquisition
+is due. GitHub Actions can start late and semantic execution is a separate step.
+The 09:00 Europe/Berlin delivery target requires a validated brief and a separately
+approved delivery. The scheduled cycle never receives brief-delivery credentials.
+Use the existing partial-delivery and reconciliation routes after interruptions.
 
 ## One-time acceptance
 

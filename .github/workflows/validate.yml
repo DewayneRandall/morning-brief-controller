@@ -42,6 +42,7 @@ jobs:
               condition = ' '.join(job['if'].split())
               crons = {entry['cron'] for entry in workflow[True]['schedule']}
               gates = {"'23 */6 * * *'": "vars.MORNING_BRIEF_AUTONOMOUS == 'enabled'",
+                       "'0,15,30,45 6,7,8 * * *'": "vars.MORNING_BRIEF_AUTONOMOUS == 'enabled'",
                        "'7,22,37,52 * * * *'": "vars.MORNING_BRIEF_TELEGRAM == 'enabled'"}
               if crons != {c.strip("'") for c in gates} or any(
                       f"github.event.schedule == {cron} && {gate}" not in condition
@@ -101,8 +102,9 @@ jobs:
               raise SystemExit('GMX publisher review must be manual and use the registered recipient')
           cycle = [s for s in job['steps'] if s.get('run', '').strip() ==
                    'python -m investment_research.autonomous']
-          if (len(cycle) != 1 or cycle[0]['if'] !=
-                  "github.event.schedule == '23 */6 * * *' || inputs.mode == 'autonomous-cycle'"
+          if (len(cycle) != 1 or ' '.join(cycle[0]['if'].split()) !=
+                  "github.event.schedule == '23 */6 * * *' || "
+                  "github.event.schedule == '0,15,30,45 6,7,8 * * *' || inputs.mode == 'autonomous-cycle'"
                   or not {'NEWSLETTER_IMAP_USERNAME', 'NEWSLETTER_IMAP_APP_PASSWORD'} <= cycle[0]['env'].keys()
                   or 'GMX_NEWSLETTER_ALLOWLIST' in cycle[0]['env']):
               raise SystemExit('Autonomous GMX use is signed-header discovery only')
