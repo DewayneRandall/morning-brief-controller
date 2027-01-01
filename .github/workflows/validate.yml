@@ -120,11 +120,18 @@ jobs:
                   or not {'NEWSLETTER_IMAP_USERNAME', 'NEWSLETTER_IMAP_APP_PASSWORD'} <= cycle[0]['env'].keys()
                   or 'GMX_NEWSLETTER_ALLOWLIST' in cycle[0]['env']):
               raise SystemExit('Autonomous GMX use is signed-header discovery only')
-          for step in job['steps']:
-              if 'GMX_NEWSLETTER_ALLOWLIST' in step.get('env', {}):
-                  if (step['if'] != "github.event_name == 'workflow_dispatch' && inputs.mode == 'cycle-prepare'"
-                          or 'GMX_NEWSLETTER_ALLOWLIST_SHA256' not in step['env']):
-                      raise SystemExit('GMX full material requires the bound allowlist in a manual acquisition')
+          dedicated = [s for s in job['steps'] if 'GMX_RESEARCH_APPROVAL' in s.get('env', {})]
+          if (len(dedicated) != 1 or dedicated[0]['if'] !=
+                  "github.event_name == 'workflow_dispatch' && inputs.mode == 'newsletter-research'"
+                  or dedicated[0]['run'] != gmx_reviews[0]['run']
+                  or dedicated[0]['env'] != {k.replace('GMX_PUBLISHER_REVIEW_APPROVAL', 'GMX_RESEARCH_APPROVAL'): v
+                                             for k,v in gmx_reviews[0]['env'].items()}
+                  or "inputs.approval == 'READ_DEDICATED_GMX_RESEARCH_ONCE' && github.run_attempt == 1"
+                  not in ' '.join(job['if'].split())):
+              raise SystemExit('Protected dedicated mailbox review required')
+          readers = [s for s in job['steps'] if 'GMX_DEDICATED_RESEARCH' in s.get('env', {})]
+          if len(readers) != 1 or readers[0]['if'] != "github.event_name == 'workflow_dispatch' && inputs.mode == 'cycle-prepare'":
+              raise SystemExit('Manual acquisition only')
           statuses = [s for s in job['steps'] if s.get('env', {}).get('TELEGRAM_COMMAND_MODE') == 'status']
           if len(statuses) != 1 or set(statuses[0]['env']) != {
                   'TELEGRAM_COMMAND_MODE', 'DISCOVERY_STATE_KEY',
